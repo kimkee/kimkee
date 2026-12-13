@@ -1,7 +1,7 @@
 # name: Update Commit ${{ github.event.created_at || github.event.schedule || github.run_number }}
 # name: Update Commit 2024-06-10 04:00:00 
 # 일정에 따라 JSON 파일을 업데이트하고 커밋하는 워크플로우
-# 매일 두 번 실행: 09:00 KST 및 13:00 KST
+# 매일 한 번 실행: 09:00 KST
 # 짝수일에는 5~10회 커밋, 홀수일에는 1회 커밋
 # 커밋 메시지에 KST 시간과 모드(DARK 또는 LIGHT) 포함
 # 기준일은 2025-01-01로 설정
@@ -24,7 +24,6 @@ name: Update Alternating Commit Intensity
 on:
   schedule:
     - cron: "0 0 * * *"    # 09:00 KST
-    - cron: "0 4 * * *"    # 13:00 KST
   workflow_dispatch:
 
 jobs:
@@ -52,10 +51,10 @@ jobs:
           DAYS_SINCE=$(($(date -d "$TODAY" +%s) / 86400 - $(date -d "$BASE_DATE" +%s) / 86400))
 
           if [ $((DAYS_SINCE % 2)) -eq 0 ]; then
-            COMMITS=$(( ( RANDOM % 1 ) + 7 )) #
+            COMMITS=20
             MODE="DARK"
           else
-            COMMITS=1
+            COMMITS=2
             MODE="LIGHT"
           fi
 
