@@ -2,70 +2,62 @@
 # name: Update Commit 2024-06-10 04:00:00 
 # 일정에 따라 JSON 파일을 업데이트하고 커밋하는 워크플로우
 # 매일 한 번 실행: 09:00 KST
-# 짝수일에는 5~10회 커밋, 홀수일에는 1회 커밋
+# 짝수 일수에는 20회 커밋, 홀수 일수에는 2회 커밋
 # 커밋 메시지에 KST 시간과 모드(DARK 또는 LIGHT) 포함
-# 기준일은 2025-01-01로 설정
 # GitHub Secrets에 PERSONAL_TOKEN 설정 필요
 # 커밋 작성자 정보는 "kimkee"와 "kimkee7@gmail.com"
 # JSON 파일은 "update.json"으로 지정
 # 커밋 간 2초 대기
 # 푸시 대상 브랜치는 main
 # GitHub Actions의 ubuntu-latest 환경에서 실행
-# 커밋 패턴은 기준일부터의 날짜 차이에 따라 결정
-# 짝수일: DARK 모드, 5~10회 커밋
-# 홀수일: LIGHT 모드, 1회 커밋
+# 1970-01-01부터의 일수에 따라 실행
+# 짝수 일수: DARK 모드, 20회 커밋
+# 홀수 일수: LIGHT 모드, 2회 커밋
 # 커밋 메시지 형식: "Update.json on {KST 시간} ({모드} {현재 커밋 수}/{총 커밋 수})"
 # JSON 파일 내용 형식: {"data": "{KST 시간}-{커밋 번호}"}
 # 워크플로우 수동 실행도 가능
 # GitHub Actions의 checkout 액션 사용
 # 커밋 시각은 KST 기준으로 설정
-# 커밋 수는 랜덤으로 결정 (짝수일: 5~10, 홀수일: 1)
+# 커밋 수는 1970-01-01부터의 일수 홀짝에 따라 결정
 name: Update Alternating Commit Intensity
 on:
   schedule:
-    - cron: "0 0 * * *"    # 09:00 KST
-  workflow_dispatch:
+    - cron: "0 0 * * *"    # 매일 UTC 00:00, 한국 시간 09:00에 실행
+  workflow_dispatch:        # GitHub에서 수동 실행 가능
 
 jobs:
   update:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-latest  # GitHub Actions의 Ubuntu 환경에서 실행
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4  # main 브랜치 소스를 현재 환경에 복사
 
       - name: Alternating commit pattern
         env:
-          TOKEN: ${{ secrets.PERSONAL_TOKEN }}
+          TOKEN: ${{ secrets.PERSONAL_TOKEN }}  # 저장소 푸시용 개인 액세스 토큰
         run: |
-          git config user.name "kimkee"
-          git config user.email "kimkee7@gmail.com"
+          git config user.name "kimkee"                  # 커밋 작성자 이름
+          git config user.email "kimkee7@gmail.com"      # 커밋 작성자 이메일
 
-          DAYCODE=$(TZ=Asia/Seoul date +%Y%m%d)
-          KST_TIME=$(TZ=Asia/Seoul date +"%Y-%m-%d %H:%M:%S")
+          KST_TIME=$(TZ=Asia/Seoul date +"%Y-%m-%d %H:%M:%S")  # 커밋 메시지용 한국 시간
+          TODAY=$(TZ=Asia/Seoul date +%Y-%m-%d)                # 한국 시간 기준 오늘 날짜
+          DAYS_SINCE_EPOCH=$(($(date -d "$TODAY" +%s) / 86400))  # 1970-01-01부터 경과한 일수
 
-          # 기준일: 2025-01-01
-          BASE_DATE="2025-01-01"
-          TODAY=$(TZ=Asia/Seoul date +%Y-%m-%d)
-
-          # 기준일부터 오늘까지의 날짜 차이 계산
-          DAYS_SINCE=$(($(date -d "$TODAY" +%s) / 86400 - $(date -d "$BASE_DATE" +%s) / 86400))
-
-          if [ $((DAYS_SINCE % 2)) -eq 0 ]; then
-            COMMITS=20
-            MODE="DARK"
+          if [ $((DAYS_SINCE_EPOCH % 2)) -eq 0 ]; then  # 짝수 일수인지 확인
+            COMMITS=20                                  # 짝수: 20개 커밋
+            MODE="DARK"                                # 짝수 모드 표시
           else
-            COMMITS=2
-            MODE="LIGHT"
+            COMMITS=2                                   # 홀수: 2개 커밋
+            MODE="LIGHT"                                # 홀수 모드 표시
           fi
 
+          echo "[$MODE mode] $COMMITS commits scheduled for ${KST_TIME}"  # 실행 계획 출력
 
-          echo "[$MODE mode] $COMMITS commits scheduled for ${KST_TIME}"
-
-          for i in $(seq 1 $COMMITS); do
-            echo "{\"data\": \"${KST_TIME}-${i}\"}" > update.json
-            git add update.json
-            git commit -m "Update.json on ${KST_TIME} (${MODE} ${i}/${COMMITS})"
-            sleep 2
+          for i in $(seq 1 $COMMITS); do  # 결정된 횟수만큼 반복
+            echo "{\"data\": \"${KST_TIME}-${i}\"}" > update.json  # 매 반복마다 같은 파일 내용을 갱신
+            git add update.json                                      # 변경된 JSON 파일을 스테이지
+            git commit -m "Update.json on ${KST_TIME} (${MODE} ${i}/${COMMITS})"  # 순번과 모드를 커밋 메시지에 기록
+            sleep 2                                                  # 커밋 사이 2초 대기
           done
 
-          git push https://$TOKEN@github.com/kimkee/kimkee.git HEAD:main
+          git push https://$TOKEN@github.com/kimkee/kimkee.git HEAD:main  # 생성한 커밋들을 main 브랜치에 푸시
